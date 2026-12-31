@@ -774,3 +774,35 @@ th {
     animation: none;
   }
 }
+
+/* ---------- Badge: a player staying on court after their last match ---------- */
+
+.seat.col {
+  flex-direction: column;
+  gap: 4px;
+}
+
+.badge {
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  /* "Stays on" (kept on because the bench was short): quiet outline. */
+  border: 2px solid currentColor;
+}
+
+/* Winner staying on: solid, readable on both the white winner button and a dark seat. */
+.badge.win-badge {
+  border-color: #000;
+  background: #000;
+  color: var(--act);
+}
+
+.seat .badge.win-badge {
+  border-color: var(--act);
+  background: var(--act);
+  color: #000;
+}

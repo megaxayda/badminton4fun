@@ -317,6 +317,7 @@ type Actions = {
   deleteMatch(mid: string): void;
 };
 type NameOf = (id: string | null) => string;
+type Badge = { win: boolean; text: string };
 
 function CourtsView(p: { s: Session; edit: number | null; now: number; act: Actions; nameOf: NameOf }) {
   const { s, edit, now, act, nameOf } = p;
@@ -333,6 +334,25 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
   const [name, setName] = useState('');
   const input = useRef<HTMLInputElement>(null);
 
+  /**
+   * Badge for a player who is still on the court they just played on: the winner staying on
+   * (with their run of wins), or the player kept on because the bench was short.
+   */
+  const stayBadge = (ci: number, id: string): Badge | null => {
+    let lastHere = -1;
+    for (let k = s.matches.length - 1; k >= 0 && lastHere < 0; k--) if (s.matches[k].court === ci) lastHere = k;
+    if (lastHere < 0 || st.lastIdx.get(id) !== lastHere) return null;
+    let streak = 0;
+    for (let k = s.matches.length - 1; k >= 0; k--) {
+      const m = s.matches[k];
+      if (m.a !== id && m.b !== id) continue;
+      if (m.winner !== id) break;
+      streak++;
+    }
+    if (streak === 0) return { win: false, text: 'Stays on' };
+    return { win: true, text: streak > 1 ? `★ ${streak} wins in a row` : '★ Winner stays' };
+  };
+
   return (
     <div class="courts-view">
       <section class="courts">
@@ -344,6 +364,7 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
             target={s.target}
             suggestion={suggestionFor.get(i)}
             editing={edit === i}
+            badge={(id) => stayBadge(i, id)}
             now={now}
             act={act}
             nameOf={nameOf}
@@ -436,11 +457,16 @@ function CourtCard(p: {
   target: number;
   suggestion?: Pair;
   editing: boolean;
+  badge: (id: string) => Badge | null;
   now: number;
   act: Actions;
   nameOf: NameOf;
 }) {
   const { i, c, suggestion, editing, now, act, nameOf } = p;
+  const badgeOf = (id: string) => {
+    const b = p.badge(id);
+    return b && <span class={`badge ${b.win ? 'win-badge' : ''}`}>{b.text}</span>;
+  };
   const playing = isFull(c) && !editing;
   const fresh = playing && c.startedAt !== null && now - c.startedAt < FRESH_MS;
   const status = editing
@@ -480,7 +506,7 @@ function CourtCard(p: {
           aria-label={`${nameOf(id)} won on court ${i + 1}`}
         >
           <span>{nameOf(id)}</span>
-          {won === id && <span class="won-tag">✓ Winner</span>}
+          {won === id ? <span class="won-tag">✓ Winner</span> : !won && badgeOf(id)}
         </button>
       );
     if (id)
@@ -489,8 +515,9 @@ function CourtCard(p: {
           {nameOf(id)} <small>✕</small>
         </button>
       ) : (
-        <div key={id} class="seat">
-          {nameOf(id)}
+        <div key={id} class="seat col">
+          <span>{nameOf(id)}</span>
+          {badgeOf(id)}
         </div>
       );
     return (
