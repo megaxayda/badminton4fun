@@ -35,6 +35,8 @@ npm run icons    # regenerate the PNG icons
 
 ## Deploy
 
+Pushes to `main` are tested, built and published to GitHub Pages at https://megaxayda.github.io/badminton4fun/ by [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
+
 `npm run build` produces a static site in `dist/` that works from any HTTPS host, at a domain root or in a sub-folder. HTTPS is needed for installing to the home screen and for offline use.
 
 ## Install on a phone
