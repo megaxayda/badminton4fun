@@ -621,3 +621,156 @@ th {
   accent-color: var(--act);
   flex: none;
 }
+
+/* ---------- Effects: taps, winner, players changing ---------- */
+
+/* Any tap flashes yellow straight away, so it is clear the touch registered. */
+.btn:active,
+.chip-main:active,
+.chip-side:active,
+.tab:active,
+.link:active,
+.add-court:active,
+.seat:is(button):active {
+  background: var(--act);
+  color: #000;
+  border-color: var(--act);
+}
+
+.chip-main:active .chip-wait {
+  color: #000;
+}
+
+/* A player arriving on a court slides up out of a yellow flash. */
+@keyframes seat-in {
+  0% {
+    transform: translateY(18px) scale(0.9);
+    opacity: 0;
+    background: var(--act);
+    color: #000;
+  }
+  60% {
+    transform: translateY(0) scale(1.03);
+    opacity: 1;
+    background: var(--act);
+    color: #000;
+  }
+}
+
+.win,
+.seat:not(.hole) {
+  animation: seat-in 0.45s ease-out;
+}
+
+/* Winner tap: the winner turns yellow and pops, the other side dims. */
+@keyframes win-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.win {
+  flex-direction: column;
+  gap: 2px;
+  transition: background 0.15s, color 0.15s;
+}
+
+/* The pop is on the text, not the button: changing the button's own animation would replay
+   its arrival animation afterwards, wrongly suggesting a player who stays on is new. */
+.win.won > span {
+  animation: win-pop 0.45s ease-out;
+}
+
+.win.won {
+  background: var(--act);
+  box-shadow: 0 0 0 4px #000, 0 0 0 7px var(--act);
+}
+
+.won-tag {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.win.lost {
+  background: #3a3a3a;
+  color: #bdbdbd;
+}
+
+/* A court that just got a new match pulses its outline. */
+@keyframes court-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 212, 0, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(255, 212, 0, 0.55);
+  }
+}
+
+.court.fresh {
+  animation: court-pulse 1s ease-in-out 3;
+}
+
+/* A player arriving on the bench pops in; one who just came off court glows yellow for a moment. */
+@keyframes chip-in {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+}
+
+@keyframes chip-glow {
+  0%,
+  40% {
+    background: var(--act);
+    color: #000;
+  }
+}
+
+.chip {
+  animation: chip-in 0.35s ease-out;
+}
+
+.chip.just {
+  animation: chip-in 0.35s ease-out, chip-glow 1.6s ease-out;
+}
+
+.next {
+  animation: chip-in 0.35s ease-out;
+}
+
+@keyframes toast-in {
+  0% {
+    transform: translate(-50%, 20px);
+    opacity: 0;
+  }
+}
+
+.toast {
+  animation: toast-in 0.25s ease-out;
+}
+
+/* People who ask for less motion keep the colour changes but lose the movement. */
+@media (prefers-reduced-motion: reduce) {
+  .win,
+  .seat:not(.hole),
+  .win.won > span,
+  .court.fresh,
+  .chip,
+  .chip.just,
+  .next,
+  .toast {
+    animation: none;
+  }
+}

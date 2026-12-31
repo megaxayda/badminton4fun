@@ -19,6 +19,8 @@ import type { AppData, Court, Session } from './types';
 type Tab = 'courts' | 'table' | 'history' | 'menu';
 const TARGETS = [11, 15, 21, 30];
 const FRESH_MS = 8000;
+/** How long the winner stays highlighted before the court moves on. */
+const WIN_SHOW_MS = 700;
 
 const clock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -150,7 +152,6 @@ export function App() {
     win(ci: number, pid: string) {
       setEdit(null);
       update((s) => finishMatch(s, ci, pid, Date.now(), newId));
-      buzz();
       say(`${nameOf(pid)} won`, true);
     },
     start(ci: number, pair: Pair) {
@@ -373,7 +374,7 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
           </div>
           <div class="chips">
             {onBench.map((id) => (
-              <span class="chip" key={id}>
+              <span class={`chip ${played(id) && waited(s, st, id) === 0 ? "just" : ""}`} key={id}>
                 <button class="chip-main" onClick={() => act.pick(id)}>
                   <span class="chip-name">{nameOf(id)}</span>
                   <span class="chip-wait">
@@ -450,22 +451,53 @@ function CourtCard(p: {
         ? 'free'
         : 'waiting for a player';
 
+  // Winner tap: show the result on the court for a moment, then record it and bring on the next pair.
+  const [won, setWon] = useState<string | null>(null);
+  const latest = useRef(act);
+  latest.current = act; // the delayed call must use the newest actions, not the ones from tap time
+  const tapWinner = (id: string) => {
+    if (won) return;
+    setWon(id);
+    try {
+      navigator.vibrate?.(25);
+    } catch {
+      // No vibration on this device.
+    }
+    setTimeout(() => {
+      latest.current.win(i, id);
+      setWon(null);
+    }, WIN_SHOW_MS);
+  };
+
+  // Each seat is keyed by player, so a newly arrived player animates in and one who stays on does not.
   const slot = (id: string | null, which: 'a' | 'b') => {
     if (playing && id)
       return (
-        <button class="win" onClick={() => act.win(i, id)} aria-label={`${nameOf(id)} won on court ${i + 1}`}>
-          {nameOf(id)}
+        <button
+          key={id}
+          class={`win ${won === id ? 'won' : won ? 'lost' : ''}`}
+          onClick={() => tapWinner(id)}
+          aria-label={`${nameOf(id)} won on court ${i + 1}`}
+        >
+          <span>{nameOf(id)}</span>
+          {won === id && <span class="won-tag">✓ Winner</span>}
         </button>
       );
     if (id)
       return editing ? (
-        <button class="seat" onClick={() => act.unseat(i, which)} aria-label={`Take ${nameOf(id)} off court ${i + 1}`}>
+        <button key={id} class="seat" onClick={() => act.unseat(i, which)} aria-label={`Take ${nameOf(id)} off court ${i + 1}`}>
           {nameOf(id)} <small>✕</small>
         </button>
       ) : (
-        <div class="seat">{nameOf(id)}</div>
+        <div key={id} class="seat">
+          {nameOf(id)}
+        </div>
       );
-    return <div class="seat hole">{editing ? 'Tap a bench player' : 'Next free player'}</div>;
+    return (
+      <div key={`hole-${which}`} class="seat hole">
+        {editing ? 'Tap a bench player' : 'Next free player'}
+      </div>
+    );
   };
 
   return (
@@ -483,8 +515,8 @@ function CourtCard(p: {
         suggestion ? (
           <>
             <div class="pair">
-              <div class="seat">{nameOf(suggestion[0])}</div>
-              <div class="seat">{nameOf(suggestion[1])}</div>
+              <div key={suggestion[0]} class="seat">{nameOf(suggestion[0])}</div>
+              <div key={suggestion[1]} class="seat">{nameOf(suggestion[1])}</div>
             </div>
             <button class="start" onClick={() => act.start(i, suggestion)}>
               ▶ Start
