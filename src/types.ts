@@ -30,6 +30,8 @@ export interface Session {
   id: string;
   name: string;
   createdAt: number;
+  /** Set when the session has been ended; cleared when it is continued. */
+  closedAt?: number | null;
   /** Points to win a match ("count"). */
   target: number;
   players: Player[];

@@ -111,17 +111,38 @@ export function App() {
     commit(d);
   }
 
-  if (!session) {
+  // No open session (none yet, or the current one was ended): show the home screen.
+  if (!session || session.closedAt) {
     return (
-      <Setup
-        onCreate={(name, courts, target) => {
-          const s = newSession(name, courts, target);
+      <Home
+        data={data}
+        onCreate={(name, courts, target, players) => {
+          const s = newSession(name, courts, target, players);
+          setTab('courts');
           replace({ ...data, currentId: s.id, sessions: [...data.sessions, s] });
         }}
-        onImport={(d) => replace(d)}
+        onContinue={(id) => {
+          const d = structuredClone(data);
+          d.sessions.find((x) => x.id === id)!.closedAt = null;
+          d.currentId = id;
+          setTab('courts');
+          replace(d);
+        }}
+        onDelete={(id) => {
+          const sessions = data.sessions.filter((x) => x.id !== id);
+          replace({ ...data, sessions, currentId: id === data.currentId ? null : data.currentId });
+        }}
+        onImport={replace}
       />
     );
   }
+
+  /** End the session: it keeps its courts and history, and can be continued from the home screen. */
+  const endSession = () => {
+    const d = structuredClone(data);
+    d.sessions.find((x) => x.id === d.currentId)!.closedAt = Date.now();
+    replace(d);
+  };
 
   const nameOf = (id: string | null) => session.players.find((p) => p.id === id)?.name ?? '?';
 
@@ -250,10 +271,7 @@ export function App() {
             s={session}
             act={actions}
             onReplace={replace}
-            onOpen={(id) => {
-              replace({ ...data, currentId: id });
-              setTab('courts');
-            }}
+            onEnd={endSession}
             say={say}
           />
         )}
@@ -636,22 +654,10 @@ function MenuView(p: {
   s: Session;
   act: Actions;
   onReplace: (d: AppData) => void;
-  onOpen: (id: string) => void;
+  onEnd: () => void;
   say: (t: string) => void;
 }) {
-  const { data, s, act, onReplace, onOpen, say } = p;
-  const startNew = (keepPlayers: boolean) => {
-    const names = keepPlayers ? s.players.filter((pl) => pl.active).map((pl) => pl.name) : [];
-    const n = newSession(defaultName(), s.courts.length, s.target, names);
-    onReplace({ ...data, currentId: n.id, sessions: [...data.sessions, n] });
-  };
-  const remove = (id: string) => {
-    const target = data.sessions.find((x) => x.id === id)!;
-    if (!confirm(`Delete "${target.name}" and its ${target.matches.length} matches? This cannot be undone.`)) return;
-    const sessions = data.sessions.filter((x) => x.id !== id);
-    onReplace({ ...data, sessions, currentId: id === data.currentId ? (sessions[sessions.length - 1]?.id ?? null) : data.currentId });
-  };
-
+  const { data, s, act, onReplace, onEnd, say } = p;
   return (
     <div class="page">
       <h2>Play to</h2>
@@ -688,41 +694,13 @@ function MenuView(p: {
       <h2>Session name</h2>
       <input class="text" value={s.name} maxLength={40} aria-label="Session name" onChange={(e) => act.rename((e.target as HTMLInputElement).value)} />
 
-      <h2>New session</h2>
-      <div class="row">
-        <button class="btn" onClick={() => startNew(true)}>
-          Same players
-        </button>
-        <button class="btn" onClick={() => startNew(false)}>
-          No players
-        </button>
-      </div>
-
-      <h2>Sessions</h2>
-      <ul class="history">
-        {[...data.sessions].reverse().map((x) => (
-          <li key={x.id}>
-            <div>
-              <div class="h-main">
-                {x.name} {x.id === s.id && <span class="tag">open</span>}
-              </div>
-              <div class="h-sub">
-                {new Date(x.createdAt).toLocaleDateString()} · {x.players.length} players · {x.matches.length} matches
-              </div>
-            </div>
-            <div class="h-actions">
-              {x.id !== s.id && (
-                <button class="btn small" onClick={() => onOpen(x.id)}>
-                  Open
-                </button>
-              )}
-              <button class="btn small danger" onClick={() => remove(x.id)}>
-                Delete
-              </button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <h2>Finish</h2>
+      <button class="btn end" onClick={onEnd}>
+        End session
+      </button>
+      <p class="note">
+        Ending keeps everything. From the home screen you can continue this session later or begin a new one.
+      </p>
 
       <h2>Backup</h2>
       <div class="row">
@@ -744,10 +722,39 @@ function MenuView(p: {
   );
 }
 
-function Setup(p: { onCreate: (name: string, courts: number, target: number) => void; onImport: (d: AppData) => void }) {
+/** One-line result of a session: who won the most matches. */
+function leader(s: Session): string {
+  const st = computeStats(s);
+  let best: string | null = null;
+  for (const pl of s.players) {
+    const w = st.wins.get(pl.id) ?? 0;
+    if (w > 0 && (best === null || w > (st.wins.get(best) ?? 0))) best = pl.id;
+  }
+  if (!best) return '';
+  const w = st.wins.get(best)!;
+  return ` · most wins: ${s.players.find((pl) => pl.id === best)!.name} (${w})`;
+}
+
+function Home(p: {
+  data: AppData;
+  onCreate: (name: string, courts: number, target: number, players: string[]) => void;
+  onContinue: (id: string) => void;
+  onDelete: (id: string) => void;
+  onImport: (d: AppData) => void;
+}) {
+  const { data } = p;
+  const sessions = [...data.sessions].reverse();
+  const last = sessions[0];
   const [name, setName] = useState(defaultName);
-  const [courts, setCourts] = useState(1);
-  const [target, setTarget] = useState(21);
+  const [courts, setCourts] = useState(last?.courts.length ?? 1);
+  const [target, setTarget] = useState(last?.target ?? 21);
+  const [keep, setKeep] = useState(true);
+  const lastPlayers = last ? last.players.filter((pl) => pl.active).map((pl) => pl.name) : [];
+
+  const remove = (s: Session) => {
+    if (confirm(`Delete "${s.name}" and its ${s.matches.length} matches? This cannot be undone.`)) p.onDelete(s.id);
+  };
+
   return (
     <div class="app">
       <main class="main">
@@ -755,7 +762,35 @@ function Setup(p: { onCreate: (name: string, courts: number, target: number) => 
           <h1>Badminton4Fun</h1>
           <p class="note">Singles sessions where everyone meets everyone, with a rest in between.</p>
 
-          <h2>Session name</h2>
+          {sessions.length > 0 && (
+            <>
+              <h2>Your sessions</h2>
+              <ul class="history">
+                {sessions.map((s, i) => (
+                  <li key={s.id}>
+                    <div>
+                      <div class="h-main">{s.name}</div>
+                      <div class="h-sub">
+                        {new Date(s.createdAt).toLocaleDateString()} · {s.players.length} players · {s.matches.length}{' '}
+                        {s.matches.length === 1 ? 'match' : 'matches'}
+                        {leader(s)}
+                      </div>
+                    </div>
+                    <div class="h-actions">
+                      <button class={`btn small ${i === 0 ? 'solid' : ''}`} onClick={() => p.onContinue(s.id)}>
+                        Continue
+                      </button>
+                      <button class="btn small danger" onClick={() => remove(s)}>
+                        Delete
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <h2>{sessions.length ? 'New session' : 'Session name'}</h2>
           <input class="text" value={name} maxLength={40} aria-label="Session name" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
 
           <h2>Courts</h2>
@@ -778,10 +813,25 @@ function Setup(p: { onCreate: (name: string, courts: number, target: number) => 
             ))}
           </div>
 
-          <button class="start wide" onClick={() => p.onCreate(name.trim() || defaultName(), courts, target)}>
-            Start session
+          {lastPlayers.length > 0 && (
+            <label class="check">
+              <input type="checkbox" checked={keep} onChange={(e) => setKeep((e.target as HTMLInputElement).checked)} />
+              <span>
+                Start with the {lastPlayers.length} players from "{last.name}"
+              </span>
+            </label>
+          )}
+
+          <button class="start wide" onClick={() => p.onCreate(name.trim() || defaultName(), courts, target, keep ? lastPlayers : [])}>
+            Start new session
           </button>
+
           <div class="row center">
+            {sessions.length > 0 && (
+              <button class="btn" onClick={() => exportJson(data)}>
+                Export JSON
+              </button>
+            )}
             <ImportButton onImport={p.onImport} />
           </div>
         </div>
@@ -789,4 +839,3 @@ function Setup(p: { onCreate: (name: string, courts: number, target: number) => 
     </div>
   );
 }
-

@@ -11,6 +11,7 @@ It runs entirely in the browser. Data stays on the device (`localStorage`) and c
 3. Each free court shows a suggested pair. Tap **Start**, or tap bench players to choose your own.
 4. When a match ends, tap the winner. The court is filled with the next pair straight away.
 5. **Undo** reverses the last change. The History tab lets you swap a winner or delete a match.
+6. **End session** in the Menu tab closes the session and returns to the home screen, where you can continue any past session or start a new one with the same players.
 
 ### Pairing rules
 

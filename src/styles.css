@@ -597,3 +597,27 @@ th {
     transform: none;
   }
 }
+
+/* ---------- Home and end-session ---------- */
+
+.btn.end {
+  border-color: var(--act);
+  color: var(--act);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  min-height: 48px;
+}
+
+.check input {
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--act);
+  flex: none;
+}
