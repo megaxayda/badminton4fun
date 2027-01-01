@@ -85,6 +85,11 @@ function pick(options: [ShotName, number][]): ShotName {
 const SIZE = 18; // shuttle size in px
 const SPAN = 0.44; // how far the back line is from the net, as a share of the strip width
 const FIGURE_W = 20; // figure width in px
+// Lunges and dives: most of the move is going down to the shuttle; the player is back on
+// their feet within about 150ms of hitting it.
+const LUNGE_MS = 420;
+const DIVE_MS = 480;
+const HIT_AT = 0.68; // share of the move spent getting down, so the rest is standing back up
 const REACH = 8; // how far in front of the body the racket meets the shuttle, in px
 
 export function Rally() {
@@ -164,21 +169,20 @@ export function Rally() {
           { transform: 'translateY(0)' },
         ]);
       } else if (arrival === 'smashed' && Math.random() < 0.65) {
-        // Dive: throw the body flat along the floor to dig the smash out, then get back up.
-        pose(s, ms, 950, 0.3, (f) => [
+        // Dive: throw the body flat along the floor to dig the smash out, then spring straight back up.
+        pose(s, ms, DIVE_MS, HIT_AT, (f) => [
           { transform: 'translate(0, 0) rotate(0deg)' },
-          { transform: `translate(${f * 8}px, 1px) rotate(${f * 80}deg)`, offset: 0.3 },
-          { transform: `translate(${f * 8}px, 1px) rotate(${f * 80}deg)`, offset: 0.55 },
+          { transform: `translate(${f * 8}px, 1px) rotate(${f * 80}deg)`, offset: HIT_AT },
           { transform: 'translate(0, 0) rotate(0deg)' },
         ]);
       } else if (arrival === 'front' || arrival === 'smashed') {
         // Lunge: a long step in, body low and leaning over the front leg.
-        pose(s, ms, 620, 0.45, (f) => [
+        pose(s, ms, LUNGE_MS, HIT_AT, (f) => [
           { transform: 'translate(0, 0) rotate(0deg)' },
-          { transform: `translate(${f * 4}px, 5px) rotate(${f * 14}deg)`, offset: 0.45 },
+          { transform: `translate(${f * 4}px, 5px) rotate(${f * 14}deg)`, offset: HIT_AT },
           { transform: 'translate(0, 0) rotate(0deg)' },
         ]);
-        splitLegs(s, ms, 620, 0.45);
+        splitLegs(s, ms, LUNGE_MS, HIT_AT);
       }
     };
 
