@@ -4,7 +4,8 @@ import { useEffect, useRef } from 'preact/hooks';
  * The animation on a court that is playing: two little players keep one endless rally going.
  * Each shot is a real shot type, chosen at random but only where it makes sense (you can only
  * smash a shuttle that arrives high, a net shot answers a shuttle that lands short, and so on).
- * The receiver runs to where the shuttle is going and swings as it arrives.
+ * The receiver runs to where the shuttle is going and swings as it arrives, with a jump for a
+ * smash, a lunge for a shuttle that drops short, and often a dive to dig out a smash.
  *
  * Positions use two numbers:
  *   depth  0 = at the net, 1 = at the back line, on whichever side the shuttle is
@@ -22,7 +23,9 @@ export const Shuttle = () => (
 const Figure = () => (
   <svg viewBox="0 0 24 30" width="20" height="25">
     <circle cx="10" cy="5" r="4" fill="#fff" />
-    <path d="M10 9V19M10 19L5 29M10 19L15 29M10 12L5 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" />
+    <path d="M10 9V19M10 12L5 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" />
+    <path class="leg front" d="M10 19L15 29" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+    <path class="leg back" d="M10 19L5 29" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
     <g class="arm">
       <path d="M10 12L17 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
       <ellipse cx="20" cy="4.5" rx="3" ry="4" transform="rotate(35 20 4.5)" fill="none" stroke="#ffd400" stroke-width="1.8" />
@@ -127,6 +130,58 @@ export function Rally() {
       });
     };
 
+    /**
+     * Move the whole body of the player on side s through a pose and back. The pose is given for
+     * a player facing right; `forward` flips it for the one facing left. `at` is how far through
+     * the move (0 to 1) the shuttle should arrive, so the move is started early by that much.
+     */
+    const pose = (s: number, arriveIn: number, ms: number, at: number, frames: (forward: number) => Keyframe[]) => {
+      players[s].firstElementChild!.animate(frames(-s), {
+        duration: ms,
+        delay: Math.max(0, arriveIn - ms * at),
+        easing: 'ease-out',
+      });
+    };
+
+    /** Spread the legs of the player on side s into a lunge and back, timed like `pose`. */
+    const splitLegs = (s: number, arriveIn: number, ms: number, at: number) => {
+      const timing = { duration: ms, delay: Math.max(0, arriveIn - ms * at), easing: 'ease-out' };
+      const move = (sel: string, deg: number) =>
+        players[s]
+          .querySelector(sel)
+          ?.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${deg}deg)`, offset: at }, { transform: 'rotate(0deg)' }], timing);
+      move('.leg.front', -42);
+      move('.leg.back', 38);
+    };
+
+    /** Get the receiver on side s ready for a shuttle arriving in `ms`, which they will answer with `reply`. */
+    const prepare = (s: number, arrival: Arrival, reply: ShotName, ms: number) => {
+      if (reply === 'smash') {
+        // Jump smash: leave the ground and meet the shuttle at the top of the jump.
+        pose(s, ms, 520, 0.5, () => [
+          { transform: 'translateY(0)' },
+          { transform: 'translateY(-14px)', offset: 0.5 },
+          { transform: 'translateY(0)' },
+        ]);
+      } else if (arrival === 'smashed' && Math.random() < 0.65) {
+        // Dive: throw the body flat along the floor to dig the smash out, then get back up.
+        pose(s, ms, 950, 0.3, (f) => [
+          { transform: 'translate(0, 0) rotate(0deg)' },
+          { transform: `translate(${f * 8}px, 1px) rotate(${f * 80}deg)`, offset: 0.3 },
+          { transform: `translate(${f * 8}px, 1px) rotate(${f * 80}deg)`, offset: 0.55 },
+          { transform: 'translate(0, 0) rotate(0deg)' },
+        ]);
+      } else if (arrival === 'front' || arrival === 'smashed') {
+        // Lunge: a long step in, body low and leaning over the front leg.
+        pose(s, ms, 620, 0.45, (f) => [
+          { transform: 'translate(0, 0) rotate(0deg)' },
+          { transform: `translate(${f * 4}px, 5px) rotate(${f * 14}deg)`, offset: 0.45 },
+          { transform: 'translate(0, 0) rotate(0deg)' },
+        ]);
+        splitLegs(s, ms, 620, 0.45);
+      }
+    };
+
     // Where the shuttle is now: which side (-1 left, 1 right), how deep, how high.
     let side = Math.random() < 0.5 ? -1 : 1;
     let depth = 0.9;
@@ -141,7 +196,7 @@ export function Rally() {
 
     let frame = 0;
 
-    const play = (name: ShotName) => {
+    const play = (name: ShotName, next: ShotName = pick(REPLIES[SHOTS[name].arrival])) => {
       const shot = SHOTS[name];
       const x0 = xOf(side, depth);
       const h0 = height;
@@ -156,6 +211,7 @@ export function Rally() {
       swing(side, h0);
       run(toSide, toDepth, ms * 0.85); // the receiver gets there just before the shuttle
       run(side, 0.5, ms * 1.4); // the hitter drifts back to the middle
+      prepare(toSide, shot.arrival, next, ms); // the reply is already decided, so the receiver can set up for it
 
       const step = (now: number) => {
         const raw = Math.min(1, (now - start) / ms);
@@ -174,7 +230,7 @@ export function Rally() {
         side = toSide;
         depth = toDepth;
         height = shot.height;
-        play(pick(REPLIES[shot.arrival]));
+        play(next);
       };
       frame = requestAnimationFrame(step);
     };
@@ -186,10 +242,14 @@ export function Rally() {
   return (
     <>
       <span class="player left" ref={left}>
-        <Figure />
+        <span class="pose">
+          <Figure />
+        </span>
       </span>
       <span class="player right" ref={right}>
-        <Figure />
+        <span class="pose">
+          <Figure />
+        </span>
       </span>
       <span class="rally" ref={bird}>
         <Shuttle />

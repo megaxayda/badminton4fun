@@ -1146,3 +1146,15 @@ th {
   transform-box: view-box;
   transform-origin: 10px 12px;
 }
+
+/* Jumps, lunges and dives move this inner wrapper, pivoting at the feet. */
+.scene .player .pose {
+  display: block;
+  transform-origin: 50% 100%;
+}
+
+/* Legs swing from the hip for a lunge. */
+.scene .player .leg {
+  transform-box: view-box;
+  transform-origin: 10px 19px;
+}
