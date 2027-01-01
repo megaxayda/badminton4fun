@@ -1096,3 +1096,24 @@ th {
 .court.editing .seat .nm {
   font-size: clamp(11px, calc((100cqw - 74px) / var(--n) / 0.6), 22px);
 }
+
+/* ---------- In-progress rally: the shuttle is moved by rally.tsx, shot by shot ---------- */
+
+.scene {
+  height: 42px;
+}
+
+.scene .net {
+  height: 12px;
+}
+
+.scene .rally {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.scene .rally .shuttle {
+  animation: none;
+}

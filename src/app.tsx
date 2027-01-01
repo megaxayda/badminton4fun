@@ -17,6 +17,7 @@ import { exportJson, load, newId, newSession, parseData, save } from './store';
 import type { AppData, Court, Session } from './types';
 import { Avatar, avatarKey, avatarSeed } from './avatar';
 import { haptic, hapticsOn, setHaptics } from './haptics';
+import { Rally, Shuttle } from './rally';
 import type { ComponentChildren } from 'preact';
 
 type Tab = 'courts' | 'table' | 'history' | 'menu';
@@ -340,27 +341,24 @@ const Name = ({ text }: { text: string }) => (
   </span>
 );
 
-const Shuttle = () => (
-  <svg class="shuttle" viewBox="0 0 100 100" width="18" height="18">
-    <polygon points="22,8 78,8 60,58 40,58" fill="#fff" />
-    <circle cx="50" cy="70" r="18" fill="#ffd400" />
-  </svg>
-);
-
 /**
  * Small animation showing what a court is doing:
- * playing = a rally over the net, pending = the shuttle bouncing ready to serve,
+ * playing = rallies of random shots over the net (see rally.tsx), pending = the shuttle bouncing ready to serve,
  * stopped = the shuttle asleep on the floor.
  */
 function Scene({ state }: { state: SceneState }) {
   return (
     <div class={`scene ${state}`} aria-hidden="true">
       <span class="net" />
-      <span class="fly">
-        <span class="arc">
-          <Shuttle />
+      {state === 'playing' ? (
+        <Rally />
+      ) : (
+        <span class="fly">
+          <span class="arc">
+            <Shuttle />
+          </span>
         </span>
-      </span>
+      )}
       {state === 'stopped' && (
         <span class="zzz">
           <i>z</i>
