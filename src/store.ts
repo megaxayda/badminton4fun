@@ -4,7 +4,7 @@ const KEY = 'badminton4fun:v1';
 
 export const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
-export const emptyData = (): AppData => ({ version: 1, currentId: null, sessions: [] });
+export const emptyData = (): AppData => ({ version: 1, currentId: null, sessions: [], avatars: {} });
 
 /** Returns the data if it has the expected shape, otherwise null. */
 export function parseData(text: string): AppData | null {
@@ -15,6 +15,7 @@ export function parseData(text: string): AppData | null {
       if (typeof s.id !== 'string' || !Array.isArray(s.players) || !Array.isArray(s.courts) || !Array.isArray(s.matches))
         return null;
     }
+    if (!d.avatars || typeof d.avatars !== 'object' || Array.isArray(d.avatars)) d.avatars = {};
     if (!d.sessions.some((s: Session) => s.id === d.currentId)) d.currentId = d.sessions[0]?.id ?? null;
     return d as AppData;
   } catch {

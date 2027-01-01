@@ -15,6 +15,8 @@ import {
 } from './scheduler';
 import { exportJson, load, newId, newSession, parseData, save } from './store';
 import type { AppData, Court, Session } from './types';
+import { Avatar, avatarKey, avatarSeed } from './avatar';
+import type { ComponentChildren } from 'preact';
 
 type Tab = 'courts' | 'table' | 'history' | 'menu';
 const TARGETS = [11, 15, 21, 30];
@@ -148,6 +150,17 @@ export function App() {
 
   const nameOf = (id: string | null) => session.players.find((p) => p.id === id)?.name ?? '?';
 
+  /** The player's avatar. Keyed by seed, so a rotated avatar remounts and pops in. */
+  const face: Face = (id) => {
+    const seed = avatarSeed(nameOf(id), data.avatars);
+    return <Avatar key={seed} seed={seed} />;
+  };
+  /** Switch a player to their next avatar. Remembered for that name across sessions. */
+  const rotateAvatar = (id: string) => {
+    const key = avatarKey(nameOf(id));
+    commit({ ...data, avatars: { ...data.avatars, [key]: (data.avatars?.[key] ?? 0) + 1 } });
+  };
+
   const actions = {
     win(ci: number, pid: string) {
       setEdit(null);
@@ -263,8 +276,8 @@ export function App() {
       </header>
 
       <main class="main">
-        {tab === 'courts' && <CourtsView s={session} edit={edit} now={now} act={actions} nameOf={nameOf} />}
-        {tab === 'table' && <TableView s={session} />}
+        {tab === 'courts' && <CourtsView s={session} edit={edit} now={now} act={actions} nameOf={nameOf} face={face} onFace={rotateAvatar} />}
+        {tab === 'table' && <TableView s={session} face={face} onFace={rotateAvatar} />}
         {tab === 'history' && <HistoryView s={session} act={actions} nameOf={nameOf} />}
         {tab === 'menu' && (
           <MenuView
@@ -318,8 +331,50 @@ type Actions = {
 };
 type NameOf = (id: string | null) => string;
 type Badge = { win: boolean; text: string };
+type Face = (id: string | null) => ComponentChildren;
+type SceneState = 'playing' | 'pending' | 'stopped';
 
-function CourtsView(p: { s: Session; edit: number | null; now: number; act: Actions; nameOf: NameOf }) {
+const Shuttle = () => (
+  <svg class="shuttle" viewBox="0 0 100 100" width="18" height="18">
+    <polygon points="22,8 78,8 60,58 40,58" fill="#fff" />
+    <circle cx="50" cy="70" r="18" fill="#ffd400" />
+  </svg>
+);
+
+/**
+ * Small animation showing what a court is doing:
+ * playing = a rally over the net, pending = the shuttle bouncing ready to serve,
+ * stopped = the shuttle asleep on the floor.
+ */
+function Scene({ state }: { state: SceneState }) {
+  return (
+    <div class={`scene ${state}`} aria-hidden="true">
+      <span class="net" />
+      <span class="fly">
+        <span class="arc">
+          <Shuttle />
+        </span>
+      </span>
+      {state === 'stopped' && (
+        <span class="zzz">
+          <i>z</i>
+          <i>z</i>
+          <i>z</i>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CourtsView(p: {
+  s: Session;
+  edit: number | null;
+  now: number;
+  act: Actions;
+  nameOf: NameOf;
+  face: Face;
+  onFace: (id: string) => void;
+}) {
   const { s, edit, now, act, nameOf } = p;
   const st = computeStats(s);
   const pairs = suggestPairs(s);
@@ -365,6 +420,7 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
             suggestion={suggestionFor.get(i)}
             editing={edit === i}
             badge={(id) => stayBadge(i, id)}
+            face={p.face}
             now={now}
             act={act}
             nameOf={nameOf}
@@ -396,6 +452,9 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
           <div class="chips">
             {onBench.map((id) => (
               <span class={`chip ${played(id) && waited(s, st, id) === 0 ? "just" : ""}`} key={id}>
+                <button class="chip-face" aria-label={`Change avatar for ${nameOf(id)}`} onClick={() => p.onFace(id)}>
+                  {p.face(id)}
+                </button>
                 <button class="chip-main" onClick={() => act.pick(id)}>
                   <span class="chip-name">{nameOf(id)}</span>
                   <span class="chip-wait">
@@ -409,6 +468,9 @@ function CourtsView(p: { s: Session; edit: number | null; now: number; act: Acti
             ))}
             {resting.map((pl) => (
               <span class="chip off" key={pl.id}>
+                <button class="chip-face" aria-label={`Change avatar for ${pl.name}`} onClick={() => p.onFace(pl.id)}>
+                  {p.face(pl.id)}
+                </button>
                 <button class="chip-main" onClick={() => act.setActive(pl.id, true)}>
                   <span class="chip-name">{pl.name}</span>
                   <span class="chip-wait">resting · tap to return</span>
@@ -458,6 +520,7 @@ function CourtCard(p: {
   suggestion?: Pair;
   editing: boolean;
   badge: (id: string) => Badge | null;
+  face: Face;
   now: number;
   act: Actions;
   nameOf: NameOf;
@@ -505,19 +568,28 @@ function CourtCard(p: {
           onClick={() => tapWinner(id)}
           aria-label={`${nameOf(id)} won on court ${i + 1}`}
         >
-          <span>{nameOf(id)}</span>
-          {won === id ? <span class="won-tag">✓ Winner</span> : !won && badgeOf(id)}
+          {p.face(id)}
+          <span class="who">
+            <span>{nameOf(id)}</span>
+            {won === id ? <span class="won-tag">✓ Winner</span> : !won && badgeOf(id)}
+          </span>
         </button>
       );
     if (id)
       return editing ? (
         <button key={id} class="seat" onClick={() => act.unseat(i, which)} aria-label={`Take ${nameOf(id)} off court ${i + 1}`}>
-          {nameOf(id)} <small>✕</small>
+          {p.face(id)}
+          <span>
+            {nameOf(id)} <small>✕</small>
+          </span>
         </button>
       ) : (
-        <div key={id} class="seat col">
-          <span>{nameOf(id)}</span>
-          {badgeOf(id)}
+        <div key={id} class="seat">
+          {p.face(id)}
+          <span class="who">
+            <span>{nameOf(id)}</span>
+            {badgeOf(id)}
+          </span>
         </div>
       );
     return (
@@ -538,12 +610,20 @@ function CourtCard(p: {
         </button>
       </div>
 
+      <Scene state={playing ? 'playing' : isEmpty(c) && !editing && !suggestion ? 'stopped' : 'pending'} />
+
       {isEmpty(c) && !editing ? (
         suggestion ? (
           <>
             <div class="pair">
-              <div key={suggestion[0]} class="seat">{nameOf(suggestion[0])}</div>
-              <div key={suggestion[1]} class="seat">{nameOf(suggestion[1])}</div>
+              <div key={suggestion[0]} class="seat">
+                {p.face(suggestion[0])}
+                <span class="who">{nameOf(suggestion[0])}</span>
+              </div>
+              <div key={suggestion[1]} class="seat">
+                {p.face(suggestion[1])}
+                <span class="who">{nameOf(suggestion[1])}</span>
+              </div>
             </div>
             <button class="start" onClick={() => act.start(i, suggestion)}>
               ▶ Start
@@ -565,7 +645,7 @@ function CourtCard(p: {
   );
 }
 
-function TableView({ s }: { s: Session }) {
+function TableView({ s, face, onFace }: { s: Session; face: Face; onFace: (id: string) => void }) {
   const st: Stats = computeStats(s);
   const players = [...s.players].sort(
     (x, y) => (st.wins.get(y.id) ?? 0) - (st.wins.get(x.id) ?? 0) || (st.games.get(x.id) ?? 0) - (st.games.get(y.id) ?? 0),
@@ -594,7 +674,12 @@ function TableView({ s }: { s: Session }) {
             const w = st.wins.get(pl.id) ?? 0;
             return (
               <tr key={pl.id}>
-                <td>{pl.name}</td>
+                <td>
+                  <button class="face-btn" aria-label={`Change avatar for ${pl.name}`} onClick={() => onFace(pl.id)}>
+                    {face(pl.id)}
+                  </button>
+                  {pl.name}
+                </td>
                 <td>{g}</td>
                 <td>{w}</td>
                 <td>{g - w}</td>
@@ -770,6 +855,12 @@ function MenuView(p: {
       </div>
       <p class="note">
         Everything is stored only on this device. Clearing the browser's data deletes it, so export a backup now and then.
+      </p>
+
+      <h2>Avatars</h2>
+      <p class="note">
+        Tap a player's avatar on the bench or in the Table tab to switch to another one. A name keeps its avatar in every
+        session. Avatars are the "Fun Emoji" set by Davis Uche (CC BY 4.0), drawn on this device by DiceBear.
       </p>
 
       <h2>Install</h2>

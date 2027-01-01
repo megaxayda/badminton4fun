@@ -11,6 +11,8 @@
     "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {
+    "@dicebear/core": "^9.4.3",
+    "@dicebear/fun-emoji": "^9.4.3",
     "preact": "^11.3.0"
   },
   "devDependencies": {

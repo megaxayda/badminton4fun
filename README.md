@@ -13,6 +13,8 @@ It runs entirely in the browser. Data stays on the device (`localStorage`) and c
 5. **Undo** reverses the last change. The History tab lets you swap a winner or delete a match.
 6. **End session** in the Menu tab closes the session and returns to the home screen, where you can continue any past session or start a new one with the same players.
 
+Each player gets an avatar when added. Tap it on the bench or in the Table tab to switch to another one; the choice is remembered for that name in later sessions. Each court shows a small animation for its state: a rally while playing, a bouncing shuttle while waiting to start, a sleeping shuttle when it has no players.
+
 ### Pairing rules
 
 - An immediate rematch of the same two players is the last resort.
@@ -44,3 +46,7 @@ Pushes to `main` are tested, built and published to GitHub Pages at https://mega
 
 - **iPhone**: open the site in Safari, tap Share, then "Add to Home Screen".
 - **Android**: open the browser menu, then "Install app" or "Add to Home screen".
+
+## Credits
+
+Avatars are the [Fun Emoji](https://www.figma.com/community/file/968125295144990435) set by Davis Uche, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), generated on the device with [DiceBear](https://www.dicebear.com/). No player names are sent anywhere.

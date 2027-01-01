@@ -43,4 +43,9 @@ export interface AppData {
   version: 1;
   currentId: string | null;
   sessions: Session[];
+  /**
+   * Avatar choice per player name (lower-cased), shared by all sessions, so a returning
+   * name keeps its face. The number counts how many times the avatar was rotated.
+   */
+  avatars?: Record<string, number>;
 }
