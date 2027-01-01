@@ -690,12 +690,6 @@ th {
   box-shadow: 0 0 0 4px #000, 0 0 0 7px var(--act);
 }
 
-.won-tag {
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-}
-
 .win.lost {
   background: #3a3a3a;
   color: #bdbdbd;
@@ -769,38 +763,6 @@ th {
 :root[data-motion='off'] .next,
 :root[data-motion='off'] .toast {
   animation: none;
-}
-
-/* ---------- Badge: a player staying on court after their last match ---------- */
-
-.seat.col {
-  flex-direction: column;
-  gap: 4px;
-}
-
-.badge {
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: 0.02em;
-  padding: 4px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
-  /* "Stays on" (kept on because the bench was short): quiet outline. */
-  border: 2px solid currentColor;
-}
-
-/* Winner staying on: solid, readable on both the white winner button and a dark seat. */
-.badge.win-badge {
-  border-color: #000;
-  background: #000;
-  color: var(--act);
-}
-
-.seat .badge.win-badge {
-  border-color: var(--act);
-  background: var(--act);
-  color: #000;
 }
 
 /* ---------- Avatars ---------- */
@@ -1151,4 +1113,73 @@ th {
 .scene .player .leg {
   transform-box: view-box;
   transform-origin: 10px 19px;
+}
+
+/* ---------- Badge stickers on the corner of an avatar (see badges.tsx) ---------- */
+
+.face {
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+
+.sticker {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 11px;
+  background: #000;
+  color: #fff;
+  /* The ring is the colour of whatever the sticker sits on, so it reads as cut out of it. */
+  border: 2px solid var(--card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  animation: chip-in 0.3s ease-out;
+}
+
+.sticker.winning {
+  color: var(--act);
+}
+
+.win .sticker {
+  border-color: #fff;
+}
+
+.win.won .sticker {
+  border-color: var(--act);
+}
+
+:root[data-motion='off'] .sticker {
+  animation: none;
+}
+
+/* Legend in the Menu tab: the same stickers, laid out in a list. */
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.legend .sticker {
+  position: static;
+  flex: none;
+  border-color: var(--line);
+  animation: none;
 }

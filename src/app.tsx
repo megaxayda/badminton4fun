@@ -18,6 +18,7 @@ import type { AppData, Court, Session } from './types';
 import { Avatar, avatarKey, avatarSeed } from './avatar';
 import { haptic, hapticsOn, setHaptics } from './haptics';
 import { Rally, Shuttle } from './rally';
+import { BADGE_MEANING, BADGE_ORDER, Sticker, type Badge } from './badges';
 import { deviceReducesMotion, motionChoice, setMotionChoice, type MotionChoice } from './motion';
 import type { ComponentChildren } from 'preact';
 
@@ -328,7 +329,7 @@ type Actions = {
   deleteMatch(mid: string): void;
 };
 type NameOf = (id: string | null) => string;
-type Badge = { win: boolean; text: string };
+
 type Face = (id: string | null) => ComponentChildren;
 type SceneState = 'playing' | 'pending' | 'stopped';
 
@@ -401,7 +402,8 @@ function CourtsView(p: {
   const stayBadge = (ci: number, id: string): Badge | null => {
     let lastHere = -1;
     for (let k = s.matches.length - 1; k >= 0 && lastHere < 0; k--) if (s.matches[k].court === ci) lastHere = k;
-    if (lastHere < 0 || st.lastIdx.get(id) !== lastHere) return null;
+    // Not someone staying on: the only badge left is for a player yet to play their first match.
+    if (lastHere < 0 || st.lastIdx.get(id) !== lastHere) return (st.games.get(id) ?? 0) === 0 ? { kind: 'spark' } : null;
     let streak = 0;
     for (let k = s.matches.length - 1; k >= 0; k--) {
       const m = s.matches[k];
@@ -409,8 +411,8 @@ function CourtsView(p: {
       if (m.winner !== id) break;
       streak++;
     }
-    if (streak === 0) return { win: false, text: 'Stays on' };
-    return { win: true, text: streak > 1 ? `★ ${streak} wins in a row` : '★ Winner stays' };
+    if (streak === 0) return { kind: 'loop' };
+    return streak > 1 ? { kind: 'flame', n: streak } : { kind: 'crown' };
   };
 
   return (
@@ -531,9 +533,17 @@ function CourtCard(p: {
   nameOf: NameOf;
 }) {
   const { i, c, suggestion, editing, now, act, nameOf } = p;
-  const badgeOf = (id: string) => {
+  /** The avatar with its badge sticker on the corner. Pass a badge to override the usual one, or null for none. */
+  const faceOf = (id: string, badge: Badge | null | undefined = p.badge(id)) => (
+    <span class="face">
+      {p.face(id)}
+      {badge && <Sticker badge={badge} />}
+    </span>
+  );
+  /** A suggested player is not on court yet, so only the first-match badge applies. */
+  const suggestedFace = (id: string) => {
     const b = p.badge(id);
-    return b && <span class={`badge ${b.win ? 'win-badge' : ''}`}>{b.text}</span>;
+    return faceOf(id, b?.kind === 'spark' ? b : null);
   };
   const playing = isFull(c) && !editing;
   const fresh = playing && c.startedAt !== null && now - c.startedAt < FRESH_MS;
@@ -569,17 +579,16 @@ function CourtCard(p: {
           onClick={() => tapWinner(id)}
           aria-label={`${nameOf(id)} won on court ${i + 1}`}
         >
-          {p.face(id)}
+          {faceOf(id, won === id ? { kind: 'trophy' } : won ? null : undefined)}
           <span class="who">
             <Name text={nameOf(id)} />
-            {won === id ? <span class="won-tag">✓ Winner</span> : !won && badgeOf(id)}
           </span>
         </button>
       );
     if (id)
       return editing ? (
         <button key={id} class="seat" onClick={() => act.unseat(i, which)} aria-label={`Take ${nameOf(id)} off court ${i + 1}`}>
-          {p.face(id)}
+          {faceOf(id)}
           <span class="who">
             <Name text={nameOf(id)} />
           </span>
@@ -587,10 +596,9 @@ function CourtCard(p: {
         </button>
       ) : (
         <div key={id} class="seat">
-          {p.face(id)}
+          {faceOf(id)}
           <span class="who">
             <Name text={nameOf(id)} />
-            {badgeOf(id)}
           </span>
         </div>
       );
@@ -619,13 +627,13 @@ function CourtCard(p: {
           <>
             <div class="pair">
               <div key={suggestion[0]} class="seat">
-                {p.face(suggestion[0])}
+                {suggestedFace(suggestion[0])}
                 <span class="who">
                   <Name text={nameOf(suggestion[0])} />
                 </span>
               </div>
               <div key={suggestion[1]} class="seat">
-                {p.face(suggestion[1])}
+                {suggestedFace(suggestion[1])}
                 <span class="who">
                   <Name text={nameOf(suggestion[1])} />
                 </span>
@@ -862,6 +870,17 @@ function MenuView(p: {
       <p class="note">
         Everything is stored only on this device. Clearing the browser's data deletes it, so export a backup now and then.
       </p>
+
+      <h2>Badges</h2>
+      <ul class="legend">
+        {BADGE_ORDER.map((kind) => (
+          <li key={kind}>
+            <Sticker badge={kind === 'flame' ? { kind, n: 2 } : { kind }} />
+            <span>{kind === 'flame' ? 'Wins in a row, with the count' : BADGE_MEANING[kind]}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="note">A badge sits on the corner of a player's avatar while they are on a court.</p>
 
       <h2>Animations</h2>
       <MotionToggle />
