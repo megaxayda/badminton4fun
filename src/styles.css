@@ -589,13 +589,11 @@ th {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .btn:active,
-  .win:active,
-  .start:active,
-  .chip-main:active {
-    transform: none;
-  }
+:root[data-motion='off'] .btn:active,
+:root[data-motion='off'] .win:active,
+:root[data-motion='off'] .start:active,
+:root[data-motion='off'] .chip-main:active {
+  transform: none;
 }
 
 /* ---------- Home and end-session ---------- */
@@ -762,17 +760,15 @@ th {
 }
 
 /* People who ask for less motion keep the colour changes but lose the movement. */
-@media (prefers-reduced-motion: reduce) {
-  .win,
-  .seat:not(.hole),
-  .win.won > span,
-  .court.fresh,
-  .chip,
-  .chip.just,
-  .next,
-  .toast {
-    animation: none;
-  }
+:root[data-motion='off'] .win,
+:root[data-motion='off'] .seat:not(.hole),
+:root[data-motion='off'] .win.won > span,
+:root[data-motion='off'] .court.fresh,
+:root[data-motion='off'] .chip,
+:root[data-motion='off'] .chip.just,
+:root[data-motion='off'] .next,
+:root[data-motion='off'] .toast {
+  animation: none;
 }
 
 /* ---------- Badge: a player staying on court after their last match ---------- */
@@ -1041,24 +1037,22 @@ th {
   animation-delay: 1.6s;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .avatar,
-  .win .avatar,
-  .win.won .avatar,
-  .scene .fly,
-  .scene .arc,
-  .scene .shuttle,
-  .zzz i {
-    animation: none;
-  }
+:root[data-motion='off'] .avatar,
+:root[data-motion='off'] .win .avatar,
+:root[data-motion='off'] .win.won .avatar,
+:root[data-motion='off'] .scene .fly,
+:root[data-motion='off'] .scene .arc,
+:root[data-motion='off'] .scene .shuttle,
+:root[data-motion='off'] .zzz i {
+  animation: none;
+}
 
-  .scene.playing .fly {
-    left: 25%;
-  }
+:root[data-motion='off'] .scene.playing .fly {
+  left: 25%;
+}
 
-  .scene.playing .shuttle {
-    transform: rotate(-70deg);
-  }
+:root[data-motion='off'] .scene.playing .shuttle {
+  transform: rotate(-70deg);
 }
 
 /* ---------- Court names: one line, shrinking to fit ---------- */

@@ -18,6 +18,7 @@ import type { AppData, Court, Session } from './types';
 import { Avatar, avatarKey, avatarSeed } from './avatar';
 import { haptic, hapticsOn, setHaptics } from './haptics';
 import { Rally, Shuttle } from './rally';
+import { deviceReducesMotion, motionChoice, setMotionChoice, type MotionChoice } from './motion';
 import type { ComponentChildren } from 'preact';
 
 type Tab = 'courts' | 'table' | 'history' | 'menu';
@@ -862,6 +863,9 @@ function MenuView(p: {
         Everything is stored only on this device. Clearing the browser's data deletes it, so export a backup now and then.
       </p>
 
+      <h2>Animations</h2>
+      <MotionToggle />
+
       <h2>Haptic feedback</h2>
       <HapticsToggle />
       <p class="note">
@@ -881,6 +885,35 @@ function MenuView(p: {
         "Add to Home screen". Once installed it works without a connection.
       </p>
     </div>
+  );
+}
+
+function MotionToggle() {
+  const [choice, setChoice] = useState<MotionChoice>(motionChoice);
+  const set = (v: MotionChoice) => {
+    setMotionChoice(v);
+    setChoice(v);
+  };
+  const labels: [MotionChoice, string][] = [
+    ['auto', 'Auto'],
+    ['on', 'On'],
+    ['off', 'Off'],
+  ];
+  return (
+    <>
+      <div class="row">
+        {labels.map(([v, label]) => (
+          <button key={v} class={`btn ${choice === v ? 'solid' : ''}`} aria-pressed={choice === v} onClick={() => set(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <p class="note">
+        {deviceReducesMotion()
+          ? 'This device is set to reduce motion (on Windows: "Animation effects" is off), so Auto shows still pictures. Choose On to animate anyway.'
+          : 'Auto follows the device: it animates unless the device is set to reduce motion.'}
+      </p>
+    </>
   );
 }
 

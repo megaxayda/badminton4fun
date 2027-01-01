@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { reduceMotion } from './motion';
 
 /**
  * The animation on a court that is playing: two little players keep one endless rally going.
@@ -193,7 +194,7 @@ export function Rally() {
     run(side, depth, 0);
     run(-side, 0.5, 0);
 
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reduceMotion()) {
       place(xOf(side, depth), height, -side, -0.4); // a still frame instead of motion
       return;
     }
