@@ -1117,3 +1117,32 @@ th {
 .scene .rally .shuttle {
   animation: none;
 }
+
+/* ---------- The two players in the in-progress rally (moved by rally.tsx) ---------- */
+
+.scene {
+  height: 48px;
+}
+
+.scene .player {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  line-height: 0;
+  will-change: transform;
+}
+
+.scene .player svg {
+  display: block;
+}
+
+/* The right-hand player faces left. */
+.scene .player.right svg {
+  transform: scaleX(-1);
+}
+
+/* The racket arm swings around the shoulder. */
+.scene .player .arm {
+  transform-box: view-box;
+  transform-origin: 10px 12px;
+}

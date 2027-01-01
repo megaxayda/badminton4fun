@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'preact/hooks';
 
 /**
- * The shuttle animation on a court that is playing: an endless series of rallies made of
- * real shot types, chosen at random but only where they make sense (you can only smash a
- * shuttle that arrives high, a net shot answers a shuttle that lands short, and so on).
+ * The animation on a court that is playing: two little players keep one endless rally going.
+ * Each shot is a real shot type, chosen at random but only where it makes sense (you can only
+ * smash a shuttle that arrives high, a net shot answers a shuttle that lands short, and so on).
+ * The receiver runs to where the shuttle is going and swings as it arrives.
  *
  * Positions use two numbers:
  *   depth  0 = at the net, 1 = at the back line, on whichever side the shuttle is
@@ -17,10 +18,22 @@ export const Shuttle = () => (
   </svg>
 );
 
+/** A stick figure facing right, racket held up in front. The right-hand player is mirrored in CSS. */
+const Figure = () => (
+  <svg viewBox="0 0 24 30" width="20" height="25">
+    <circle cx="10" cy="5" r="4" fill="#fff" />
+    <path d="M10 9V19M10 19L5 29M10 19L15 29M10 12L5 17" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" />
+    <g class="arm">
+      <path d="M10 12L17 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" />
+      <ellipse cx="20" cy="4.5" rx="3" ry="4" transform="rotate(35 20 4.5)" fill="none" stroke="#ffd400" stroke-width="1.8" />
+    </g>
+  </svg>
+);
+
 /** How the shuttle reaches the receiver, which decides what they can play next. */
 export type Arrival = 'high' | 'front' | 'mid' | 'smashed';
 
-export type ShotName = 'serveShort' | 'serveLong' | 'clear' | 'drop' | 'smash' | 'drive' | 'netShot' | 'lift' | 'block';
+export type ShotName = 'clear' | 'drop' | 'smash' | 'drive' | 'netShot' | 'lift' | 'block';
 
 export interface Shot {
   /** Landing depth on the other side, picked at random between the two values. */
@@ -37,8 +50,6 @@ export interface Shot {
 }
 
 export const SHOTS: Record<ShotName, Shot> = {
-  serveShort: { depth: [0.2, 0.3], height: 0.2, arc: 0.28, ms: 750, slows: true, arrival: 'front' },
-  serveLong: { depth: [0.85, 0.95], height: 0.8, arc: 0.3, ms: 1050, arrival: 'high' },
   clear: { depth: [0.85, 0.97], height: 0.8, arc: 0.2, ms: 1150, arrival: 'high' },
   drop: { depth: [0.14, 0.26], height: 0.14, arc: 0.2, ms: 950, slows: true, arrival: 'front' },
   smash: { depth: [0.55, 0.78], height: 0.1, arc: 0, ms: 300, arrival: 'smashed' },
@@ -70,14 +81,19 @@ function pick(options: [ShotName, number][]): ShotName {
 
 const SIZE = 18; // shuttle size in px
 const SPAN = 0.44; // how far the back line is from the net, as a share of the strip width
+const FIGURE_W = 20; // figure width in px
+const REACH = 8; // how far in front of the body the racket meets the shuttle, in px
 
 export function Rally() {
-  const ref = useRef<HTMLSpanElement>(null);
+  const bird = useRef<HTMLSpanElement>(null);
+  const left = useRef<HTMLSpanElement>(null);
+  const right = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    const el = ref.current!;
+    const el = bird.current!;
     const box = el.parentElement!;
     const icon = el.firstElementChild as SVGElement;
+    const players = { [-1]: left.current!, 1: right.current! } as Record<number, HTMLSpanElement>;
 
     /** Draw the shuttle at (x share of width, height share) pointing along (vx, vy). */
     const place = (x: number, h: number, vx: number, vy: number) => {
@@ -88,42 +104,42 @@ export function Rally() {
       icon.style.transform = `rotate(${((Math.atan2(vy, vx) * 180) / Math.PI - 90).toFixed(0)}deg)`;
     };
 
+    const xOf = (s: number, d: number) => 0.5 + s * d * SPAN;
+
+    /** Send the player on side s to meet the shuttle at depth d, taking ms to get there. */
+    const run = (s: number, d: number, ms: number) => {
+      // The body stands a racket's reach behind the shuttle, on the side away from the net.
+      const centre = xOf(s, d) * box.clientWidth + s * REACH;
+      const bodyFromLeftEdge = s < 0 ? 8.3 : FIGURE_W - 8.3;
+      const px = Math.max(0, Math.min(box.clientWidth - FIGURE_W, centre - bodyFromLeftEdge));
+      players[s].style.transition = `transform ${Math.round(ms)}ms ease-out`;
+      players[s].style.transform = `translateX(${px.toFixed(1)}px)`;
+    };
+
+    /** Swing the racket of the player on side s: overhead for a high shuttle, underarm for a low one. */
+    const swing = (s: number, h: number) => {
+      const arm = players[s].querySelector('.arm');
+      const from = h > 0.5 ? 'rotate(-55deg)' : 'rotate(150deg)';
+      const through = h > 0.5 ? 'rotate(65deg)' : 'rotate(35deg)';
+      arm?.animate([{ transform: from }, { transform: through, offset: 0.45 }, { transform: 'rotate(0deg)' }], {
+        duration: 280,
+        easing: 'ease-out',
+      });
+    };
+
+    // Where the shuttle is now: which side (-1 left, 1 right), how deep, how high.
+    let side = Math.random() < 0.5 ? -1 : 1;
+    let depth = 0.9;
+    let height = 0.8;
+    run(side, depth, 0);
+    run(-side, 0.5, 0);
+
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      place(0.3, 0.6, 1, -0.4); // a still frame instead of motion
+      place(xOf(side, depth), height, -side, -0.4); // a still frame instead of motion
       return;
     }
 
     let frame = 0;
-    let timer = 0;
-    // Where the shuttle is now: which side (-1 left, 1 right), how deep, how high.
-    let side = Math.random() < 0.5 ? -1 : 1;
-    let depth = 0.45;
-    let height = 0.25;
-    let shotsPlayed = 0;
-
-    const xOf = (s: number, d: number) => 0.5 + s * d * SPAN;
-
-    const serve = () => {
-      side = Math.random() < 0.5 ? -1 : 1;
-      depth = 0.45;
-      height = 0.25;
-      shotsPlayed = 0;
-      play(Math.random() < 0.5 ? 'serveShort' : 'serveLong');
-    };
-
-    /** The rally is over: the shuttle drops to the floor, lies there a moment, then a new serve. */
-    const land = () => {
-      const x = xOf(side, depth);
-      const from = height;
-      const start = performance.now();
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / 180);
-        place(x, from * (1 - t), side * 0.2, 1);
-        if (t < 1) frame = requestAnimationFrame(step);
-        else timer = window.setTimeout(serve, 900);
-      };
-      frame = requestAnimationFrame(step);
-    };
 
     const play = (name: ShotName) => {
       const shot = SHOTS[name];
@@ -136,6 +152,10 @@ export function Rally() {
       const start = performance.now();
       let lastX = x0;
       let lastH = h0;
+
+      swing(side, h0);
+      run(toSide, toDepth, ms * 0.85); // the receiver gets there just before the shuttle
+      run(side, 0.5, ms * 1.4); // the hitter drifts back to the middle
 
       const step = (now: number) => {
         const raw = Math.min(1, (now - start) / ms);
@@ -150,29 +170,30 @@ export function Rally() {
           frame = requestAnimationFrame(step);
           return;
         }
+        // It arrived: the receiver hits it straight back. The rally never ends.
         side = toSide;
         depth = toDepth;
         height = shot.height;
-        shotsPlayed++;
-        // A smash is often a winner; otherwise rallies end now and then, and never run for ever.
-        const over =
-          (shot.arrival === 'smashed' && Math.random() < 0.3) || (shotsPlayed >= 3 && Math.random() < 0.12) || shotsPlayed >= 16;
-        if (over) land();
-        else play(pick(REPLIES[shot.arrival]));
+        play(pick(REPLIES[shot.arrival]));
       };
       frame = requestAnimationFrame(step);
     };
 
-    serve();
-    return () => {
-      cancelAnimationFrame(frame);
-      clearTimeout(timer);
-    };
+    play(pick(REPLIES.high));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   return (
-    <span class="rally" ref={ref}>
-      <Shuttle />
-    </span>
+    <>
+      <span class="player left" ref={left}>
+        <Figure />
+      </span>
+      <span class="player right" ref={right}>
+        <Figure />
+      </span>
+      <span class="rally" ref={bird}>
+        <Shuttle />
+      </span>
+    </>
   );
 }

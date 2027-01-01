@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { heightAt, REPLIES, SHOTS, type ShotName } from './rally';
 
-/** Height of the net as a share of the strip (12px of 42px), see styles.css. */
-const NET = 12 / 42;
+/** Height of the net as a share of the strip (12px of 48px), see styles.css. */
+const NET = 12 / 48;
 const names = Object.keys(SHOTS) as ShotName[];
 
 describe('rally shots', () => {
@@ -13,23 +13,20 @@ describe('rally shots', () => {
     }
   });
 
-  it('every shot type except the serves can come up as a reply', () => {
+  it('every shot type can come up as a reply', () => {
     const used = new Set(Object.values(REPLIES).flatMap((list) => list.map(([name]) => name)));
-    for (const name of names) if (!name.startsWith('serve')) expect(used.has(name)).toBe(true);
+    for (const name of names) expect(used.has(name)).toBe(true);
   });
 
   it('each possible shot clears the net and stays inside the strip', () => {
     // Every (previous shot -> reply) pair, over the range of depths each can land at.
-    const cases: [ShotName | null, ShotName][] = [
-      [null, 'serveShort'],
-      [null, 'serveLong'],
-    ];
+    const cases: [ShotName, ShotName][] = [];
     for (const prev of names) for (const [reply] of REPLIES[SHOTS[prev].arrival]) cases.push([prev, reply]);
 
     for (const [prev, reply] of cases) {
       const shot = SHOTS[reply];
-      const h0 = prev ? SHOTS[prev].height : 0.25;
-      const fromDepths = prev ? SHOTS[prev].depth : [0.45, 0.45];
+      const h0 = SHOTS[prev].height;
+      const fromDepths = SHOTS[prev].depth;
       for (const d0 of fromDepths)
         for (const d1 of shot.depth) {
           // Progress along the flight at which the shuttle is over the net.
