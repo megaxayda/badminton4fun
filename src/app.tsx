@@ -16,6 +16,7 @@ import {
 import { exportJson, load, newId, newSession, parseData, save } from './store';
 import type { AppData, Court, Session } from './types';
 import { Avatar, avatarKey, avatarSeed } from './avatar';
+import { haptic, hapticsOn, setHaptics } from './haptics';
 import type { ComponentChildren } from 'preact';
 
 type Tab = 'courts' | 'table' | 'history' | 'menu';
@@ -74,13 +75,7 @@ export function App() {
     save(d);
   };
   const say = (text: string, undo = false) => setToast({ text, undo, key: Date.now() });
-  const buzz = () => {
-    try {
-      navigator.vibrate?.(25);
-    } catch {
-      // No vibration on this device.
-    }
-  };
+  const buzz = () => haptic('start');
 
   /** Apply a change to the current session, remembering the previous state for Undo. */
   function update(fn: (s: Session) => void) {
@@ -98,6 +93,7 @@ export function App() {
   function undo() {
     const prev = undoStack.current.pop();
     if (!prev) return say('Nothing to undo');
+    haptic('warn');
     const s: Session = JSON.parse(prev);
     const d = structuredClone(data);
     const i = d.sessions.findIndex((x) => x.id === s.id);
@@ -547,11 +543,7 @@ function CourtCard(p: {
   const tapWinner = (id: string) => {
     if (won) return;
     setWon(id);
-    try {
-      navigator.vibrate?.(25);
-    } catch {
-      // No vibration on this device.
-    }
+    haptic('success');
     setTimeout(() => {
       latest.current.win(i, id);
       setWon(null);
@@ -857,6 +849,13 @@ function MenuView(p: {
         Everything is stored only on this device. Clearing the browser's data deletes it, so export a backup now and then.
       </p>
 
+      <h2>Haptic feedback</h2>
+      <HapticsToggle />
+      <p class="note">
+        A short vibration on every tap, and a stronger one for a winner, a new match and Undo. Needs an Android phone, or an
+        iPhone on iOS 18 or later.
+      </p>
+
       <h2>Avatars</h2>
       <p class="note">
         Tap a player's avatar on the bench or in the Table tab to switch to another one. A name keeps its avatar in every
@@ -868,6 +867,24 @@ function MenuView(p: {
         iPhone: open in Safari, tap Share, then "Add to Home Screen". Android: open the browser menu, then "Install app" or
         "Add to Home screen". Once installed it works without a connection.
       </p>
+    </div>
+  );
+}
+
+function HapticsToggle() {
+  const [on, setOn] = useState(hapticsOn);
+  const set = (v: boolean) => {
+    setHaptics(v);
+    setOn(v);
+  };
+  return (
+    <div class="row">
+      <button class={`btn ${on ? 'solid' : ''}`} aria-pressed={on} onClick={() => set(true)}>
+        On
+      </button>
+      <button class={`btn ${on ? '' : 'solid'}`} aria-pressed={!on} onClick={() => set(false)}>
+        Off
+      </button>
     </div>
   );
 }
