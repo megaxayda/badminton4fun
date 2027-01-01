@@ -11,6 +11,10 @@ import * as funEmoji from '@dicebear/fun-emoji';
 
 const cache = new Map<string, string>();
 
+// Only cheerful faces: the sad, crying, angry, sick, masked, shouting, sleepy and closed-eye parts are left out.
+const EYES = ['cute', 'wink', 'wink2', 'plain', 'glasses', 'love', 'stars', 'shades'] as const;
+const MOUTHS = ['lilSmile', 'cute', 'wideSmile', 'smileTeeth', 'smileLol', 'tongueOut', 'kissHeart'] as const;
+
 export const avatarKey = (name: string) => name.trim().toLowerCase();
 
 export const avatarSeed = (name: string, avatars: Record<string, number> | undefined) => {
@@ -21,7 +25,7 @@ export const avatarSeed = (name: string, avatars: Record<string, number> | undef
 function uri(seed: string): string {
   let u = cache.get(seed);
   if (!u) {
-    u = createAvatar(funEmoji, { seed, radius: 50 }).toDataUri();
+    u = createAvatar(funEmoji, { seed, radius: 50, eyes: [...EYES], mouth: [...MOUTHS] }).toDataUri();
     cache.set(seed, u);
   }
   return u;

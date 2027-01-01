@@ -1060,3 +1060,39 @@ th {
     transform: rotate(-70deg);
   }
 }
+
+/* ---------- Court names: one line, shrinking to fit ---------- */
+
+/* Each seat is a size container, so the name can be sized from the seat's own width. */
+.win,
+.seat {
+  container-type: inline-size;
+}
+
+.who {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+/*
+ * Room for the name = seat content width minus avatar and gap (about 52px).
+ * A bold letter is about 0.6em wide, so the largest size that fits n letters is room / (n x 0.6).
+ */
+.nm {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.15;
+  font-size: clamp(11px, calc((100cqw - 52px) / var(--n) / 0.6), 28px);
+}
+
+.seat .nm {
+  font-size: clamp(11px, calc((100cqw - 52px) / var(--n) / 0.6), 22px);
+}
+
+/* While picking players there is also a small cross to the right of the name. */
+.court.editing .seat .nm {
+  font-size: clamp(11px, calc((100cqw - 74px) / var(--n) / 0.6), 22px);
+}

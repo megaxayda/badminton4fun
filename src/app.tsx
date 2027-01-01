@@ -330,6 +330,16 @@ type Badge = { win: boolean; text: string };
 type Face = (id: string | null) => ComponentChildren;
 type SceneState = 'playing' | 'pending' | 'stopped';
 
+/**
+ * A player's name on a court. It always stays on one line: the stylesheet shrinks the text
+ * to fit, using the number of characters passed in --n.
+ */
+const Name = ({ text }: { text: string }) => (
+  <span class="nm" style={`--n:${Math.max(3, [...text].length)}`}>
+    {text}
+  </span>
+);
+
 const Shuttle = () => (
   <svg class="shuttle" viewBox="0 0 100 100" width="18" height="18">
     <polygon points="22,8 78,8 60,58 40,58" fill="#fff" />
@@ -562,7 +572,7 @@ function CourtCard(p: {
         >
           {p.face(id)}
           <span class="who">
-            <span>{nameOf(id)}</span>
+            <Name text={nameOf(id)} />
             {won === id ? <span class="won-tag">✓ Winner</span> : !won && badgeOf(id)}
           </span>
         </button>
@@ -571,15 +581,16 @@ function CourtCard(p: {
       return editing ? (
         <button key={id} class="seat" onClick={() => act.unseat(i, which)} aria-label={`Take ${nameOf(id)} off court ${i + 1}`}>
           {p.face(id)}
-          <span>
-            {nameOf(id)} <small>✕</small>
+          <span class="who">
+            <Name text={nameOf(id)} />
           </span>
+          <small>✕</small>
         </button>
       ) : (
         <div key={id} class="seat">
           {p.face(id)}
           <span class="who">
-            <span>{nameOf(id)}</span>
+            <Name text={nameOf(id)} />
             {badgeOf(id)}
           </span>
         </div>
@@ -610,11 +621,15 @@ function CourtCard(p: {
             <div class="pair">
               <div key={suggestion[0]} class="seat">
                 {p.face(suggestion[0])}
-                <span class="who">{nameOf(suggestion[0])}</span>
+                <span class="who">
+                  <Name text={nameOf(suggestion[0])} />
+                </span>
               </div>
               <div key={suggestion[1]} class="seat">
                 {p.face(suggestion[1])}
-                <span class="who">{nameOf(suggestion[1])}</span>
+                <span class="who">
+                  <Name text={nameOf(suggestion[1])} />
+                </span>
               </div>
             </div>
             <button class="start" onClick={() => act.start(i, suggestion)}>
